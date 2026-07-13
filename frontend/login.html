@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fire Detection System — Login</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/login.css">
+</head>
+<body>
+
+    <!-- Animated background particles -->
+    <div class="bg-particles">
+        <div class="particle"></div><div class="particle"></div>
+        <div class="particle"></div><div class="particle"></div>
+        <div class="particle"></div><div class="particle"></div>
+    </div>
+
+    <div class="login-wrapper">
+
+        <!-- Brand -->
+        <div class="brand">
+            <div class="brand-icon">🔥</div>
+            <h1 class="brand-name">Fire Detection System</h1>
+            <p class="brand-sub">Multimodal Early-Stage Combustion Detection</p>
+            <p class="brand-sub" style="margin-top:6px;color:#4488ff;font-size:0.8rem;">
+                Raspberry Pi Zero 2W · MQ2 Sensor · YOLOv8 Vision
+            </p>
+        </div>
+
+        <!-- Card -->
+        <div class="auth-card" id="authCard">
+
+            <!-- Tab switcher -->
+            <div class="tab-bar">
+                <button class="tab active" id="tabLogin" onclick="switchTab('login')">Login</button>
+                <button class="tab" id="tabRegister" onclick="switchTab('register')">Register</button>
+            </div>
+
+            <!-- ===== LOGIN FORM ===== -->
+            <form id="loginForm" class="auth-form" onsubmit="handleLogin(event)">
+                <p class="form-desc">Enter your registered email and phone number to access the dashboard.</p>
+
+                <div class="field-group">
+                    <label for="loginEmail">📧 Email Address</label>
+                    <input id="loginEmail" type="email" placeholder="your@email.com"
+                           class="auth-input" required autocomplete="email">
+                </div>
+
+                <div class="field-group">
+                    <label for="loginPhone">📱 Phone Number</label>
+                    <input id="loginPhone" type="tel" placeholder="+66812345678"
+                           class="auth-input" required autocomplete="tel">
+                    <span class="field-hint">Same number you registered with</span>
+                </div>
+
+                <div id="loginError" class="auth-error" style="display:none"></div>
+
+                <button type="submit" class="auth-btn" id="loginBtn">
+                    <span class="btn-text">Login to Dashboard</span>
+                    <span class="btn-loader" style="display:none">⏳</span>
+                </button>
+
+                <p class="switch-hint">
+                    No account? <a href="#" onclick="switchTab('register')">Register here</a>
+                </p>
+            </form>
+
+            <!-- ===== REGISTER FORM ===== -->
+            <form id="registerForm" class="auth-form" style="display:none" onsubmit="handleRegister(event)">
+                <p class="form-desc">Create an account to receive fire alerts directly to your email and phone.</p>
+
+                <div class="field-group">
+                    <label for="regName">👤 Full Name</label>
+                    <input id="regName" type="text" placeholder="Your Name"
+                           class="auth-input" required autocomplete="name">
+                </div>
+
+                <div class="field-group">
+                    <label for="regEmail">📧 Email Address</label>
+                    <input id="regEmail" type="email" placeholder="your@email.com"
+                           class="auth-input" required autocomplete="email">
+                    <span class="field-hint">Fire alerts will be sent to this email</span>
+                </div>
+
+                <div class="field-group">
+                    <label for="regPhone">📱 Phone Number</label>
+                    <input id="regPhone" type="tel" placeholder="+66812345678"
+                           class="auth-input" required autocomplete="tel">
+                    <span class="field-hint">SMS alerts will be sent to this number</span>
+                </div>
+
+                <div id="registerError" class="auth-error" style="display:none"></div>
+                <div id="registerSuccess" class="auth-success" style="display:none"></div>
+
+                <button type="submit" class="auth-btn auth-btn-register" id="registerBtn">
+                    <span class="btn-text">Create Account & Get Alerts</span>
+                    <span class="btn-loader" style="display:none">⏳</span>
+                </button>
+
+                <p class="switch-hint">
+                    Already registered? <a href="#" onclick="switchTab('login')">Login here</a>
+                </p>
+
+                <!-- What you get -->
+                <div class="perks">
+                    <div class="perk"><span>📧</span> Email alert on fire detection</div>
+                    <div class="perk"><span>📱</span> SMS alert to your phone</div>
+                    <div class="perk"><span>🔥</span> Real-time dashboard access</div>
+                    <div class="perk"><span>🛡️</span> 5-minute cooldown (no spam)</div>
+                </div>
+            </form>
+        </div>
+
+        <p class="footer-note">🔥 Fire Detection System v1.0 &nbsp;·&nbsp; Raspberry Pi Zero 2W</p>
+    </div>
+
+    <script>
+        // ========================
+        //  Tab switching
+        // ========================
+        function switchTab(tab) {
+            const isLogin = tab === 'login';
+            document.getElementById('loginForm').style.display    = isLogin ? 'block' : 'none';
+            document.getElementById('registerForm').style.display = isLogin ? 'none'  : 'block';
+            document.getElementById('tabLogin').classList.toggle('active', isLogin);
+            document.getElementById('tabRegister').classList.toggle('active', !isLogin);
+            clearErrors();
+        }
+
+        function clearErrors() {
+            ['loginError','registerError','registerSuccess'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) { el.style.display = 'none'; el.textContent = ''; }
+            });
+        }
+
+        // ========================
+        //  Login
+        // ========================
+        async function handleLogin(e) {
+            e.preventDefault();
+            clearErrors();
+            const btn  = document.getElementById('loginBtn');
+            const text = btn.querySelector('.btn-text');
+            const loader = btn.querySelector('.btn-loader');
+
+            btn.disabled = true;
+            text.style.display   = 'none';
+            loader.style.display = 'inline';
+
+            try {
+                const res = await fetch('/api/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        email: document.getElementById('loginEmail').value.trim(),
+                        phone: document.getElementById('loginPhone').value.trim()
+                    })
+                });
+                const data = await res.json();
+
+                if (res.ok && data.status === 'logged_in') {
+                    // Redirect to dashboard
+                    window.location.href = '/';
+                } else {
+                    showError('loginError', data.error || 'Login failed');
+                }
+            } catch (err) {
+                showError('loginError', 'Network error: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                text.style.display   = 'inline';
+                loader.style.display = 'none';
+            }
+        }
+
+        // ========================
+        //  Register
+        // ========================
+        async function handleRegister(e) {
+            e.preventDefault();
+            clearErrors();
+            const btn    = document.getElementById('registerBtn');
+            const text   = btn.querySelector('.btn-text');
+            const loader = btn.querySelector('.btn-loader');
+
+            btn.disabled = true;
+            text.style.display   = 'none';
+            loader.style.display = 'inline';
+
+            try {
+                const res = await fetch('/api/auth/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name:  document.getElementById('regName').value.trim(),
+                        email: document.getElementById('regEmail').value.trim(),
+                        phone: document.getElementById('regPhone').value.trim()
+                    })
+                });
+                const data = await res.json();
+
+                if (res.ok && data.status === 'registered') {
+                    const s = document.getElementById('registerSuccess');
+                    s.textContent = `✅ Account created for ${data.user.name}! Redirecting to dashboard…`;
+                    s.style.display = 'block';
+                    setTimeout(() => window.location.href = '/', 1500);
+                } else {
+                    showError('registerError', data.error || 'Registration failed');
+                }
+            } catch (err) {
+                showError('registerError', 'Network error: ' + err.message);
+            } finally {
+                btn.disabled = false;
+                text.style.display   = 'inline';
+                loader.style.display = 'none';
+            }
+        }
+
+        function showError(id, msg) {
+            const el = document.getElementById(id);
+            el.textContent = '⚠ ' + msg;
+            el.style.display = 'block';
+        }
+    </script>
+</body>
+</html>

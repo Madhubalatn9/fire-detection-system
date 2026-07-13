@@ -1,0 +1,12 @@
+Flask
+Flask-CORS
+numpy
+Pillow
+opencv-python
+ultralytics
+torch
+torchvision
+python-dotenv
+requests
+twilio
+tensorflow

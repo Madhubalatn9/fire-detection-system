@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Sensor Monitor — Fire Detection System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --card: #13161f;
+      --border: rgba(255,255,255,0.07);
+      --normal: #00e5a0;
+      --warning: #ffb300;
+      --critical: #ff3b3b;
+      --text: #e8eaf0;
+      --muted: #6b7280;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      font-family: 'Inter', sans-serif;
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    /* ── Header ── */
+    header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+    .logo { font-size: 2rem; animation: flicker 3s infinite; }
+    @keyframes flicker {
+      0%,95%,100% { opacity: 1; }
+      97%          { opacity: 0.6; }
+    }
+    .header-text h1 {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .header-text p {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .status-pill {
+      margin-left: auto;
+      padding: 5px 14px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      background: rgba(0,229,160,0.12);
+      color: var(--normal);
+      border: 1px solid rgba(0,229,160,0.3);
+      transition: all 0.4s;
+    }
+    .status-pill.warning  { background: rgba(255,179,0,0.12); color: var(--warning); border-color: rgba(255,179,0,0.35); }
+    .status-pill.critical { background: rgba(255,59,59,0.15); color: var(--critical); border-color: rgba(255,59,59,0.45); animation: pulse-border 0.8s infinite alternate; }
+    @keyframes pulse-border { from { box-shadow: 0 0 0 0 rgba(255,59,59,0.0); } to { box-shadow: 0 0 12px 4px rgba(255,59,59,0.35); } }
+
+    /* ── Alert banner ── */
+    #alertBanner {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 22px;
+      padding: 16px 20px;
+      border-radius: 12px;
+      background: rgba(255,59,59,0.12);
+      border: 1.5px solid rgba(255,59,59,0.5);
+      animation: pulse-border 0.8s infinite alternate;
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: var(--critical);
+    }
+    #alertBanner .alert-icon { font-size: 1.6rem; }
+
+    /* ── Grid ── */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    /* ── Gauge card ── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px 24px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.4s;
+    }
+    .card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: var(--normal);
+      transition: background 0.4s;
+    }
+    .card.warning::before  { background: var(--warning); }
+    .card.critical::before { background: var(--critical); }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .card-icon {
+      width: 38px; height: 38px;
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.2rem;
+      background: rgba(255,255,255,0.05);
+    }
+    .card-label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--muted);
+    }
+
+    /* Circular gauge */
+    .gauge-wrap {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .gauge-svg { width: 90px; height: 90px; flex-shrink: 0; }
+    .gauge-track { fill: none; stroke: rgba(255,255,255,0.06); stroke-width: 8; }
+    .gauge-fill  { fill: none; stroke-width: 8; stroke-linecap: round;
+                   stroke-dasharray: 220; stroke-dashoffset: 220;
+                   transition: stroke-dashoffset 0.6s ease, stroke 0.4s; }
+    .gauge-text  { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; fill: var(--text); dominant-baseline: middle; text-anchor: middle; }
+    .gauge-pct   { font-size: 1.1rem; font-weight: 700; }
+
+    .gauge-info { flex: 1; }
+    .gauge-value {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 2rem;
+      font-weight: 700;
+      line-height: 1;
+      transition: color 0.4s;
+    }
+    .gauge-unit  { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+    .gauge-level {
+      display: inline-block;
+      margin-top: 10px;
+      padding: 3px 10px;
+      border-radius: 10px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.6px;
+      background: rgba(0,229,160,0.12);
+      color: var(--normal);
+      transition: all 0.4s;
+    }
+    .gauge-level.warning  { background: rgba(255,179,0,0.12);  color: var(--warning); }
+    .gauge-level.critical { background: rgba(255,59,59,0.15);  color: var(--critical); }
+
+    /* Bar gauge (ADC raw) */
+    .bar-wrap { margin-top: 4px; }
+    .bar-track { height: 10px; background: rgba(255,255,255,0.06); border-radius: 10px; overflow: hidden; }
+    .bar-fill  { height: 100%; border-radius: 10px; background: var(--normal); width: 0%; transition: width 0.6s ease, background 0.4s; }
+    .bar-labels { display: flex; justify-content: space-between; font-size: 0.68rem; color: var(--muted); margin-top: 5px; }
+
+    /* ── Alert level card ── */
+    .alert-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px 24px;
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .alert-icon-big { font-size: 3rem; transition: all 0.4s; }
+    .alert-details  { flex: 1; }
+    .alert-level-label {
+      font-size: 2rem;
+      font-weight: 900;
+      letter-spacing: 1px;
+      color: var(--normal);
+      transition: color 0.4s;
+    }
+    .alert-sub { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+
+    /* Trend mini‑chart */
+    .trend-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px 24px;
+    }
+    .trend-title { font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 12px; }
+    #trendCanvas { width: 100%; height: 80px; display: block; }
+
+    /* Footer */
+    footer {
+      text-align: center;
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 28px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+    #lastUpdate { font-family: 'JetBrains Mono', monospace; }
+
+    /* Mobile */
+    @media (max-width: 480px) {
+      body { padding: 14px; }
+      .gauge-value { font-size: 1.6rem; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🔥</div>
+  <div class="header-text">
+    <h1>Live Sensor Monitor</h1>
+    <p>Raspberry Pi Zero 2W · MQ-2 Gas Sensor · ADS1115</p>
+  </div>
+  <div class="status-pill" id="statusPill">CONNECTING…</div>
+</header>
+
+<div id="alertBanner">
+  <span class="alert-icon">🚨</span>
+  <span id="alertBannerText">FIRE DETECTED — Evacuate immediately!</span>
+</div>
+
+<!-- Alert level row -->
+<div class="grid" style="grid-template-columns: 1fr 1fr; margin-bottom:16px;">
+  <div class="alert-card" id="alertCard">
+    <div class="alert-icon-big" id="alertIconBig">🟢</div>
+    <div class="alert-details">
+      <div class="alert-level-label" id="alertLevelLabel">NORMAL</div>
+      <div class="alert-sub">System Status · Fusion Engine</div>
+    </div>
+  </div>
+  <div class="alert-card">
+    <div class="alert-icon-big">📡</div>
+    <div class="alert-details">
+      <div class="alert-level-label" id="fpsLabel" style="font-size:1.4rem">—</div>
+      <div class="alert-sub">AI Confidence · Fused Probability</div>
+    </div>
+  </div>
+</div>
+
+<!-- Sensor gauges -->
+<div class="grid">
+
+  <!-- Gas Sensor -->
+  <div class="card" id="gasCard">
+    <div class="card-header">
+      <div class="card-icon">💨</div>
+      <span class="card-label">MQ-2 Gas Intensity</span>
+    </div>
+    <div class="gauge-wrap">
+      <svg class="gauge-svg" viewBox="0 0 100 100">
+        <circle class="gauge-track" cx="50" cy="50" r="35" />
+        <circle class="gauge-fill" id="gasArc" cx="50" cy="50" r="35"
+                transform="rotate(-90 50 50)" stroke="#00e5a0" />
+        <text class="gauge-text gauge-pct" id="gasPct" x="50" y="50">0%</text>
+      </svg>
+      <div class="gauge-info">
+        <div class="gauge-value" id="gasVal">0.000</div>
+        <div class="gauge-unit">Intensity (0–1 scale)</div>
+        <div class="gauge-level" id="gasLevel">NORMAL</div>
+      </div>
+    </div>
+    <div class="bar-wrap" style="margin-top:14px;">
+      <div class="bar-track"><div class="bar-fill" id="gasBar"></div></div>
+      <div class="bar-labels"><span>0</span><span>0.5</span><span>1.0</span></div>
+    </div>
+  </div>
+
+
+  <!-- Temperature -->
+  <div class="card" id="tempCard">
+    <div class="card-header">
+      <div class="card-icon">🌡️</div>
+      <span class="card-label">Temperature</span>
+    </div>
+    <div class="gauge-wrap">
+      <svg class="gauge-svg" viewBox="0 0 100 100">
+        <circle class="gauge-track" cx="50" cy="50" r="35" />
+        <circle class="gauge-fill" id="tempArc" cx="50" cy="50" r="35"
+                transform="rotate(-90 50 50)" stroke="#00e5a0" />
+        <text class="gauge-text gauge-pct" id="tempPct" x="50" y="50">25°C</text>
+      </svg>
+      <div class="gauge-info">
+        <div class="gauge-value" id="tempVal">25.0</div>
+        <div class="gauge-unit">Degrees Celsius</div>
+        <div class="gauge-level" id="tempLevel">NORMAL</div>
+      </div>
+    </div>
+    <div class="bar-wrap" style="margin-top:14px;">
+      <div class="bar-track"><div class="bar-fill" id="tempBar"></div></div>
+      <div class="bar-labels"><span>0°C</span><span>50°C</span><span>100°C</span></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Gas Trend Chart -->
+<div class="trend-card">
+  <div class="trend-title">Gas Intensity — Last 60 Seconds</div>
+  <canvas id="trendCanvas"></canvas>
+</div>
+
+<footer>
+  Auto-refreshing every 1 second &nbsp;|&nbsp; Last update: <span id="lastUpdate">—</span>
+  &nbsp;|&nbsp; Server: <span id="serverIP">—</span>
+</footer>
+
+<script>
+  // ── Config ──────────────────────────────────────────────────────────────
+  const API_STATUS   = '/api/status';
+  const API_HARDWARE = '/api/hardware';
+  const POLL_MS      = 1000;
+  const GAS_HISTORY  = [];
+  const MAX_HISTORY  = 60;
+
+  // ── State ────────────────────────────────────────────────────────────────
+  let canvas, ctx, canvasW, canvasH;
+
+  function setupCanvas() {
+    canvas = document.getElementById('trendCanvas');
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    canvasW = canvas.parentElement.clientWidth - 48;
+    canvasH = 80;
+    canvas.width  = canvasW * dpr;
+    canvas.height = canvasH * dpr;
+    canvas.style.width  = canvasW + 'px';
+    canvas.style.height = canvasH + 'px';
+    ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+  }
+
+  // ── Helpers ──────────────────────────────────────────────────────────────
+  function levelClass(val, warnThr = 0.3, critThr = 0.6) {
+    if (val >= critThr) return 'critical';
+    if (val >= warnThr) return 'warning';
+    return '';
+  }
+
+  function levelLabel(cls) {
+    if (cls === 'critical') return 'CRITICAL';
+    if (cls === 'warning')  return 'WARNING';
+    return 'NORMAL';
+  }
+
+  function setArc(arcEl, fraction, colorClass) {
+    const circumference = 2 * Math.PI * 35;
+    const offset = circumference * (1 - Math.min(1, Math.max(0, fraction)));
+    arcEl.style.strokeDashoffset = offset;
+    arcEl.style.strokeDasharray  = circumference;
+    const colors = { '': '#00e5a0', warning: '#ffb300', critical: '#ff3b3b' };
+    arcEl.style.stroke = colors[colorClass] || '#00e5a0';
+  }
+
+  function applyCardLevel(cardEl, levelEl, cls) {
+    cardEl.className = 'card ' + cls;
+    levelEl.className = 'gauge-level ' + cls;
+    levelEl.textContent = levelLabel(cls);
+  }
+
+  // ── Trend chart ──────────────────────────────────────────────────────────
+  function drawTrend() {
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvasW, canvasH);
+    if (GAS_HISTORY.length < 2) return;
+
+    const pad = 4;
+    const w   = canvasW - pad * 2;
+    const h   = canvasH - pad * 2;
+    const max = Math.max(0.05, ...GAS_HISTORY);
+
+    ctx.beginPath();
+    GAS_HISTORY.forEach((v, i) => {
+      const x = pad + (i / (MAX_HISTORY - 1)) * w;
+      const y = pad + h - (v / max) * h;
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = '#00e5a0';
+    ctx.lineWidth   = 1.8;
+    ctx.stroke();
+
+    // Fill under curve
+    ctx.lineTo(pad + ((GAS_HISTORY.length - 1) / (MAX_HISTORY - 1)) * w, pad + h);
+    ctx.lineTo(pad, pad + h);
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(0, 0, 0, canvasH);
+    grad.addColorStop(0,   'rgba(0,229,160,0.18)');
+    grad.addColorStop(1,   'rgba(0,229,160,0)');
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Threshold line at 0.3
+    const thrY = pad + h - (0.3 / max) * h;
+    ctx.beginPath();
+    ctx.setLineDash([4, 6]);
+    ctx.moveTo(pad, thrY);
+    ctx.lineTo(pad + w, thrY);
+    ctx.strokeStyle = 'rgba(255,179,0,0.4)';
+    ctx.lineWidth   = 1;
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // ── Poll ─────────────────────────────────────────────────────────────────
+  async function poll() {
+    try {
+      const [sRes, hRes] = await Promise.all([
+        fetch(API_STATUS),
+        fetch(API_HARDWARE)
+      ]);
+
+      if (!sRes.ok || !hRes.ok) throw new Error('API error');
+
+      const s = await sRes.json();
+      const h = await hRes.json();
+
+      // -- Alert level
+      const alertLevel = (s.alert_level || 'NORMAL').toUpperCase();
+      const alertCls   = alertLevel === 'CRITICAL' ? 'critical' : alertLevel === 'WARNING' ? 'warning' : '';
+
+      document.getElementById('statusPill').textContent = alertLevel;
+      document.getElementById('statusPill').className   = 'status-pill ' + alertCls;
+      document.getElementById('alertLevelLabel').textContent = alertLevel;
+      document.getElementById('alertLevelLabel').style.color =
+        alertCls === 'critical' ? 'var(--critical)' : alertCls === 'warning' ? 'var(--warning)' : 'var(--normal)';
+      document.getElementById('alertIconBig').textContent =
+        alertCls === 'critical' ? '🔴' : alertCls === 'warning' ? '🟡' : '🟢';
+
+      const banner = document.getElementById('alertBanner');
+      banner.style.display = alertCls === 'critical' ? 'flex' : 'none';
+
+      // Fused probability
+      const prob = (s.fused_probability || 0);
+      document.getElementById('fpsLabel').textContent = (prob * 100).toFixed(1) + '%';
+      document.getElementById('fpsLabel').style.color =
+        alertCls === 'critical' ? 'var(--critical)' : alertCls === 'warning' ? 'var(--warning)' : 'var(--normal)';
+
+      // -- Gas sensor
+      const gas    = parseFloat(h.gas_sensor_intensity || 0);
+      const gasCls = levelClass(gas, 0.3, 0.6);
+      document.getElementById('gasVal').textContent = gas.toFixed(3);
+      document.getElementById('gasPct').textContent = Math.round(gas * 100) + '%';
+      document.getElementById('gasBar').style.width = Math.min(100, gas * 100) + '%';
+      document.getElementById('gasBar').style.background =
+        gasCls === 'critical' ? 'var(--critical)' : gasCls === 'warning' ? 'var(--warning)' : 'var(--normal)';
+      document.getElementById('gasVal').style.color =
+        gasCls === 'critical' ? 'var(--critical)' : gasCls === 'warning' ? 'var(--warning)' : 'var(--text)';
+      setArc(document.getElementById('gasArc'), gas, gasCls);
+      applyCardLevel(document.getElementById('gasCard'), document.getElementById('gasLevel'), gasCls);
+
+      // History
+      GAS_HISTORY.push(gas);
+      if (GAS_HISTORY.length > MAX_HISTORY) GAS_HISTORY.shift();
+      drawTrend();
+
+      // -- Temperature
+      const temp     = parseFloat(h.temperature_c || 25);
+      const tempFrac = temp / 100;
+      const tempCls  = levelClass(tempFrac, 0.4, 0.65);
+      document.getElementById('tempVal').textContent = temp.toFixed(1);
+      document.getElementById('tempPct').textContent = Math.round(temp) + '°C';
+      document.getElementById('tempBar').style.width = Math.min(100, tempFrac * 100) + '%';
+      document.getElementById('tempBar').style.background =
+        tempCls === 'critical' ? 'var(--critical)' : tempCls === 'warning' ? 'var(--warning)' : 'var(--normal)';
+      document.getElementById('tempVal').style.color =
+        tempCls === 'critical' ? 'var(--critical)' : tempCls === 'warning' ? 'var(--warning)' : 'var(--text)';
+      setArc(document.getElementById('tempArc'), tempFrac, tempCls);
+      applyCardLevel(document.getElementById('tempCard'), document.getElementById('tempLevel'), tempCls);
+
+      // Footer
+      document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString();
+      document.getElementById('serverIP').textContent = location.host;
+
+    } catch (err) {
+      document.getElementById('statusPill').textContent = 'OFFLINE';
+      document.getElementById('statusPill').className   = 'status-pill critical';
+    }
+  }
+
+  // ── Boot ─────────────────────────────────────────────────────────────────
+  window.addEventListener('DOMContentLoaded', () => {
+    setupCanvas();
+    poll();
+    setInterval(poll, POLL_MS);
+    window.addEventListener('resize', setupCanvas);
+  });
+</script>
+</body>
+</html>

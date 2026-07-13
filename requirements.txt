@@ -1,0 +1,12 @@
+Flask==2.3.3
+Flask-CORS==4.0.0
+numpy==1.24.3
+Pillow==10.0.0
+opencv-python==4.8.0.76
+ultralytics==8.0.200
+torch==2.0.1
+torchvision==0.15.2
+python-dotenv==1.0.0
+RPi.GPIO==0.7.1
+adafruit-circuitpython-dht==4.0.2
+requests==2.31.0

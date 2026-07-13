@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fire Detection System Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- Header -->
+        <header class="dashboard-header">
+            <div class="header-content">
+                <h1>🔥 Fire Detection System</h1>
+                <p class="subtitle">Multimodal Early-Stage Combustion Detection</p>
+            </div>
+            <div class="header-status">
+                <!-- Logged-in user info -->
+                <div class="user-badge" id="userBadge" style="display:none">
+                    <div class="user-avatar" id="userAvatar">?</div>
+                    <div class="user-info">
+                        <span class="user-name" id="userNameDisplay">--</span>
+                        <span class="user-contact" id="userEmailDisplay">--</span>
+                    </div>
+                    <button class="btn-logout" id="logoutBtn" onclick="logoutUser()" title="Logout">⏏ Logout</button>
+                </div>
+                <div class="status-indicator" id="statusIndicator">
+                    <span class="status-dot"></span>
+                    <span class="status-text">Initializing...</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Grid Layout -->
+        <main class="dashboard-grid">
+            
+            <!-- Video Stream Panel -->
+            <section class="panel video-panel" id="videoPanel">
+                <div class="panel-header">
+                    <h2>🎥 Live Camera Feed</h2>
+                    <div class="header-controls">
+                        <button id="initCameraBtn" class="btn btn-small">Initialize Camera</button>
+                        <button id="toggleCameraBtn" class="btn btn-small" disabled>Use Real Camera</button>
+                        <button id="resetCameraBtn" class="btn btn-small btn-danger" onclick="resetCamera()">Reset</button>
+                    </div>
+                </div>
+                <div class="video-container" id="videoContainer">
+                    <img id="videoStream" src="" style="width: 100%; display: none;">
+                    <div id="videoPlaceholder" class="video-placeholder">
+                        🎥 Camera feed will appear here<br><br>
+                        Click "Initialize Camera" to start
+                    </div>
+                </div>
+                <div class="video-info">
+                    <span id="cameraStatus">Camera: Not initialized</span>
+                    <span id="cameraFps">FPS: 0</span>
+                </div>
+                
+                <!-- NEW: Snapshot Gallery Container -->
+                <div class="snapshot-gallery-wrap">
+                    <h3>📷 Event Snapshot Gallery</h3>
+                    <div class="snapshot-gallery" id="snapshotGallery">
+                        <p class="empty-gallery-msg">No snapshots recorded yet...</p>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Alert Panel -->
+            <section class="panel alert-panel" id="alertPanel">
+                <div class="panel-header">
+                    <h2>⚠️ Alert Status</h2>
+                </div>
+                <div class="alert-display">
+                    <div class="alert-level" id="alertLevel">NORMAL</div>
+                    <div class="alert-probability" id="alertProbability">
+                        Confidence: <span>0.00</span>
+                    </div>
+                    <!-- NEW: Mini sparkline or indicator could go here -->
+                </div>
+            </section>
+            
+            <!-- NEW: Live Analytics Chart Panel -->
+            <section class="panel analytics-panel">
+                <div class="panel-header">
+                    <h2>📈 Real-time Analytics</h2>
+                    <div class="chart-legend">
+                        <span class="legend-item"><span class="dot gas"></span> Gas</span>
+                        <span class="legend-item"><span class="dot fire"></span> Fire</span>
+                    </div>
+                </div>
+                <div class="chart-container">
+                    <canvas id="sensorChart"></canvas>
+                </div>
+            </section>
+
+            <!-- Real-time Metrics -->
+            <section class="panel metrics-panel">
+                <div class="panel-header">
+                    <h2>📊 Real-time Metrics</h2>
+                </div>
+                <div class="metrics-grid">
+                    <div class="metric">
+                        <label>FPS</label>
+                        <div class="metric-value" id="fpsValue">0.0</div>
+                    </div>
+                    <div class="metric">
+                        <label>Inference Time</label>
+                        <div class="metric-value" id="inferenceTime">0 ms</div>
+                    </div>
+                    <div class="metric">
+                        <label>Condition</label>
+                        <div class="metric-value" id="conditionValue">--</div>
+                    </div>
+                    <div class="metric">
+                        <label>Temperature</label>
+                        <div class="metric-value" id="tempValue">-- °C</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Active Modules -->
+            <section class="panel modules-panel">
+                <div class="panel-header">
+                    <h2>🔧 Active Modules</h2>
+                </div>
+                <div class="modules-list" id="modulesList">
+                    <span class="module-badge">None</span>
+                </div>
+            </section>
+
+            <!-- Confidence Breakdown -->
+            <section class="panel confidence-panel">
+                <div class="panel-header">
+                    <h2>🎯 Confidence Breakdown</h2>
+                </div>
+                <div class="confidence-bars">
+                    <div class="confidence-item">
+                        <label>Fire</label>
+                        <div class="confidence-bar">
+                            <div class="confidence-fill" id="fireConfidenceBar" style="width: 0%"></div>
+                        </div>
+                        <span class="confidence-value" id="fireConfValue">0.00</span>
+                    </div>
+                    <div class="confidence-item">
+                        <label>Smoke</label>
+                        <div class="confidence-bar">
+                            <div class="confidence-fill" id="smokeConfidenceBar" style="width: 0%"></div>
+                        </div>
+                        <span class="confidence-value" id="smokeConfValue">0.00</span>
+                    </div>
+                    <div class="confidence-item">
+                        <label>Spark</label>
+                        <div class="confidence-bar">
+                            <div class="confidence-fill" id="sparkConfidenceBar" style="width: 0%"></div>
+                        </div>
+                        <span class="confidence-value" id="sparkConfValue">0.00</span>
+                    </div>
+
+                    <div class="confidence-item">
+                        <label>Hardware Gas</label>
+                        <div class="confidence-bar">
+                            <div class="confidence-fill" id="hwGasConfidenceBar" style="width: 0%"></div>
+                        </div>
+                        <span class="confidence-value" id="hwGasConfValue">0.00</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Detections -->
+            <section class="panel detections-panel">
+                <div class="panel-header">
+                    <h2>🎬 Current Detections</h2>
+                </div>
+                <div class="detections-list" id="detectionsList">
+                    <p class="empty-message">No detections</p>
+                </div>
+            </section>
+
+            <!-- Fusion Weights -->
+            <section class="panel fusion-panel">
+                <div class="panel-header">
+                    <h2>⚙️ Fusion Weights</h2>
+                </div>
+                <div class="fusion-info">
+                    <div class="fusion-weight">
+                        <label>Visual Data Weight</label>
+                        <div class="weight-bar">
+                            <div class="weight-fill" id="visualWeightBar" style="width: 60%"></div>
+                        </div>
+                        <span id="visualWeightValue">60%</span>
+                    </div>
+                    <div class="fusion-weight">
+                        <label>Hardware Weight</label>
+                        <div class="weight-bar">
+                            <div class="weight-fill hw" id="hardwareWeightBar" style="width: 40%"></div>
+                        </div>
+                        <span id="hardwareWeightValue">40%</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Hardware Sensors -->
+            <section class="panel hardware-panel">
+                <div class="panel-header">
+                    <h2>🌡️ Hardware Sensors</h2>
+                </div>
+                <div class="hardware-info">
+
+                    <div class="sensor-reading">
+                        <label>Gas Sensor</label>
+                        <div class="sensor-value" id="gasSensorValue">0.00</div>
+                    </div>
+                    <div class="sensor-reading">
+                        <label>Humidity</label>
+                        <div class="sensor-value" id="humidityValue">-- %</div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Control Panel -->
+            <section class="panel control-panel">
+                <div class="panel-header">
+                    <h2>🎮 Control Panel</h2>
+                </div>
+                <div class="control-buttons">
+                    <button class="btn btn-primary" onclick="startSystem()">Start System</button>
+                    <button class="btn btn-secondary" onclick="stopSystem()">Stop System</button>
+                    <button class="btn btn-danger" onclick="resetSystem()">Reset</button>
+                </div>
+                <div class="scenario-buttons">
+                    <h3>Test Scenarios</h3>
+                    <button class="btn btn-fire" onclick="startFireScenario()">🔥 Fire Test</button>
+                    <button class="btn btn-spark" onclick="startSparkScenario()">✨ Spark Test</button>
+                    <button class="btn btn-secondary" onclick="stopScenario()">Stop Test</button>
+                </div>
+            </section>
+
+            <!-- Registered Users (Alert Recipients) -->
+            <section class="panel users-panel">
+                <div class="panel-header">
+                    <h2>👥 Alert Recipients</h2>
+                    <span class="users-count-badge" id="usersCountBadge">0 users</span>
+                </div>
+                <div class="users-list" id="usersList">
+                    <p class="empty-message">No users registered</p>
+                </div>
+                <div class="users-panel-note">
+                    🔔 All listed users will receive email &amp; SMS alerts on CRITICAL fire detection.
+                </div>
+            </section>
+
+            <!-- Alert History -->
+            <section class="panel history-panel">
+                <div class="panel-header">
+                    <h2>📜 Alert History</h2>
+                </div>
+                <div class="history-list" id="historyList">
+                    <p class="empty-message">No alerts</p>
+                </div>
+            </section>
+
+            <!-- System Info -->
+            <section class="panel info-panel">
+                <div class="panel-header">
+                    <h2>ℹ️ System Info</h2>
+                </div>
+                <div class="info-content">
+                    <div class="info-item">
+                        <label>Uptime:</label>
+                        <span id="uptimeValue">0s</span>
+                    </div>
+                    <div class="info-item">
+                        <label>Total Frames:</label>
+                        <span id="frameCountValue">0</span>
+                    </div>
+                    <div class="info-item">
+                        <label>Active Scenario:</label>
+                        <span id="scenarioValue">None</span>
+                    </div>
+                </div>
+            </section>
+
+        </main>
+
+        <!-- ===== NOTIFICATION SETTINGS PANEL ===== -->
+        <section class="panel notif-panel" id="notifPanel">
+            <div class="panel-header">
+                <h2>🔔 Alert Notifications</h2>
+                <div id="notifStatusBadge" class="notif-status-badge notif-off">OFF</div>
+            </div>
+
+            <!-- SMTP status bar -->
+            <div class="notif-smtp-bar" id="notifSmtpBar">
+                <div class="notif-smtp-icon" id="notifSmtpIcon">⏳</div>
+                <div class="notif-smtp-text">
+                    <strong>Email Sender:</strong>
+                    <span id="notifSmtpStatus">Checking configuration…</span>
+                </div>
+                <div class="notif-smtp-note">Configured by administrator in .env file</div>
+            </div>
+
+            <div class="notif-grid">
+
+                <!-- Email alert toggle + recipient preview -->
+                <div class="notif-block">
+                    <div class="notif-block-header">
+                        <span class="notif-icon">📧</span>
+                        <span class="notif-label">Email Alerts</span>
+                        <label class="notif-toggle">
+                            <input type="checkbox" id="emailEnabledChk">
+                            <span class="notif-slider"></span>
+                        </label>
+                    </div>
+                    <div class="notif-fields">
+                        <div class="notif-hint-box">
+                            When fire is detected, an alert email is sent automatically
+                            to the <strong>currently logged-in user's</strong> email address.
+                            No configuration needed — just stay logged in.
+                        </div>
+                        <label>Target Recipient (Current Session)</label>
+                        <div class="notif-recipients-preview" id="notifEmailRecipients">
+                            <span class="notif-no-recipients">No registered users yet</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Status & Actions -->
+                <div class="notif-block notif-status-block">
+                    <div class="notif-block-header">
+                        <span class="notif-icon">⚙️</span>
+                        <span class="notif-label">Status & Actions</span>
+                    </div>
+                    <div class="notif-stat-row">
+                        <span class="notif-stat-label">Last Alert Sent</span>
+                        <span class="notif-stat-val" id="notifLastSent">Never</span>
+                    </div>
+                    <div class="notif-stat-row">
+                        <span class="notif-stat-label">Cooldown Remaining</span>
+                        <span class="notif-stat-val" id="notifCooldown">--</span>
+                    </div>
+                    <div class="notif-stat-row">
+                        <span class="notif-stat-label">Cooldown (minutes)</span>
+                        <input id="cooldownInput" type="number" min="1" max="60" value="5" class="notif-input notif-input-sm">
+                    </div>
+                    <div class="notif-stat-row">
+                        <span class="notif-stat-label">Alert on Level</span>
+                        <select id="alertLevelSelect" class="notif-input notif-input-sm">
+                            <option value="CRITICAL">CRITICAL only</option>
+                            <option value="CRITICAL,WARNING">CRITICAL + WARNING</option>
+                        </select>
+                    </div>
+                    <div class="notif-actions">
+                        <button class="btn btn-primary" id="saveNotifBtn" onclick="saveNotificationSettings()">💾 Save</button>
+                        <button class="btn btn-fire" id="testNotifBtn" onclick="sendTestAlert()">🧪 Send Test Alert</button>
+                    </div>
+                    <div id="notifToast" class="notif-toast" style="display:none"></div>
+                </div>
+            </div>
+
+            <!-- Recent log -->
+            <div class="notif-log-wrap">
+                <div class="notif-log-title">📋 Recent Notification Log</div>
+                <div class="notif-log" id="notifLog"><span class="notif-log-empty">No notifications sent yet</span></div>
+            </div>
+        </section>
+
+            <div class="panel-header">
+                <h2>🔔 Alert Notifications</h2>
+
+        <!-- ===== VIDEO ANALYSIS PANEL ===== -->
+
+
+
+
+
+        <section class="panel video-analysis-panel" id="videoAnalysisPanel">
+            <div class="panel-header">
+                <h2>🎬 Video Fire Analysis</h2>
+                <span class="va-badge" id="vaBadge"></span>
+            </div>
+
+            <!-- Drop zone -->
+            <div class="va-dropzone" id="vaDropzone">
+                <div class="va-dropzone-icon">📁</div>
+                <p class="va-dropzone-text">Drag & drop a video file here</p>
+                <p class="va-dropzone-sub">or click to browse — MP4, AVI, MOV, MKV, WMV, WebM, FLV</p>
+                <input type="file" id="vaFileInput" accept="video/*" style="display:none">
+                <button class="btn btn-primary" id="vaBrowseBtn" onclick="document.getElementById('vaFileInput').click()">
+                    Browse File
+                </button>
+            </div>
+
+            <!-- Selected file info + Analyze button -->
+            <div class="va-file-row" id="vaFileRow" style="display:none">
+                <span class="va-filename" id="vaFilename"></span>
+                <button class="btn btn-fire" id="vaAnalyzeBtn" onclick="analyzeVideo()">🔍 Analyze for Fire</button>
+                <button class="btn btn-secondary" onclick="vaReset()">✕ Clear</button>
+            </div>
+
+            <!-- Progress -->
+            <div class="va-progress-wrap" id="vaProgressWrap" style="display:none">
+                <div class="va-progress-bar" id="vaProgressBar"></div>
+                <span class="va-progress-label" id="vaProgressLabel">Analyzing...</span>
+            </div>
+
+            <!-- Results -->
+            <div class="va-results" id="vaResults" style="display:none">
+                <!-- Video Playback with AI Overlay -->
+                <div class="va-player-container" id="vaPlayerWrap" style="display:none">
+                    <div class="va-player-wrapper">
+                        <video id="vaPlayer"></video>
+                        <canvas id="vaOverlay"></canvas>
+                        
+                        <!-- Playback Controls overlay -->
+                        <div class="va-overlay-controls">
+                            <button id="vaPlayBtn" class="va-ctrl-btn">▶ Play Analyzed Video</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="va-results-top">
+                    <!-- Peak thumbnail -->
+                    <div class="va-thumb-wrap">
+                        <img class="va-thumb" id="vaPeakThumb" src="" alt="Peak fire frame">
+                        <span class="va-thumb-label" id="vaPeakLabel"></span>
+                    </div>
+
+                    <!-- Stats grid -->
+                    <div class="va-stats">
+                        <div class="va-stat-item">
+                            <label>File</label><span id="vsFilename"></span>
+                        </div>
+                        <div class="va-stat-item">
+                            <label>Duration</label><span id="vsDuration"></span>
+                        </div>
+                        <div class="va-stat-item">
+                            <label>Resolution</label><span id="vsResolution"></span>
+                        </div>
+                        <div class="va-stat-item">
+                            <label>FPS</label><span id="vsFps"></span>
+                        </div>
+                        <div class="va-stat-item">
+                            <label>Frames Checked</label><span id="vsFrames"></span>
+                        </div>
+                        <div class="va-stat-item">
+                            <label>Fire Events</label><span id="vsFireCount"></span>
+                        </div>
+                        <div class="va-stat-item">
+                            <label>Peak Confidence</label><span id="vsPeakConf"></span>
+                        </div>
+                        <div class="va-stat-item">
+                            <label>Peak at</label><span id="vsPeakTime"></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Fire timeline -->
+                <div class="va-timeline-wrap" id="vaTimelineWrap" style="display:none">
+                    <h3 class="va-timeline-title">🔥 Fire Detection Timeline</h3>
+                    <div class="va-timeline" id="vaTimeline"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="dashboard-footer">
+            <p>Fire Detection System v1.0 | Raspberry Pi Zero 2W | Last update: <span id="lastUpdate">--:--:--</span></p>
+        </footer>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script src="js/auth.js"></script>
+    <script src="js/dashboard.js"></script>
+    <script src="js/notifications.js"></script>
+</body>
+</html>
